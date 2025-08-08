@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Simple Minesweeper</title>
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    text-align: center;
+    margin-top: 20px;
+    background: #f2f2f2;
+  }
+  h1 { margin-bottom: 10px; }
+  #controls {
+    margin-bottom: 15px;
+  }
+  select, button {
+    padding: 5px 10px;
+    font-size: 14px;
+  }
+  #grid {
+    display: grid;
+    justify-content: center;
+    margin-top: 15px;
+    gap: 2px;
+  }
+  .cell {
+    width: 35px;
+    height: 35px;
+    background: #b0c4de;
+    border: 1px solid #888;
+    font-weight: bold;
+    font-size: 16px;
+    cursor: pointer;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    user-select: none;
+  }
+  .cell.revealed {
+    background: #e6e6e6;
+    cursor: default;
+  }
+  .cell.bomb {
+    background: #ff6961;
+  }
+</style>
+</head>
+<body>
+
+<h1>Simple Minesweeper</h1>
+<div id="controls">
+  <label for="size">Grid Size:</label>
+  <select id="size">
+    <option value="4">4 × 4</option>
+    <option value="5">5 × 5</option>
+    <option value="6">6 × 6</option>
+    <option value="7">7 × 7</option>
+    <option value="8">8 × 8</option>
+    <option value="9">9 × 9</option>
+  </select>
+  <button onclick="startGame()">Start Game</button>
+</div>
+
+<div id="grid"></div>
+<p id="status" style="font-weight:bold; margin-top:10px;"></p>
+
+<script>
+let gridSize, bombCount, grid, revealedCount, totalSafeCells;
+
+function startGame() {
+  gridSize = parseInt(document.getElementById("size").value);
+  bombCount = Math.floor(gridSize * gridSize * 0.15); // 15% of cells are bombs
+  revealedCount = 0;
+  totalSafeCells = gridSize * gridSize - bombCount;
+  document.getElementById("status").textContent = "";
+  
+  generateGrid();
+}
+
+function generateGrid() {
+  const gridContainer = document.getElementById("grid");
+  gridContainer.innerHTML = "";
+  gridContainer.style.gridTemplateColumns = `repeat(${gridSize}, 35px)`;
+
+  // Create empty cells
+  grid = [];
+  for (let r = 0; r < gridSize; r++) {
+    grid[r] = [];
+    for (let c = 0; c < gridSize; c++) {
+      const cell = {
+        row: r,
+        col: c,
+        isBomb: false,
+        revealed: false,
+        adjacent: 0,
+        element: document.createElement("div")
+      };
+      cell.element.classList.add("cell");
+      cell.element.onclick = () => revealCell(cell);
+      grid[r][c] = cell;
+      gridContainer.appendChild(cell.element);
+    }
+  }
+
+  // Place bombs
+  let bombsPlaced = 0;
+  while (bombsPlaced < bombCount) {
+    let r = Math.floor(Math.random() * gridSize);
+    let c = Math.floor(Math.random() * gridSize);
+    if (!grid[r][c].isBomb) {
+      grid[r][c].isBomb = true;
+      bombsPlaced++;
+    }
+  }
+
+  // Calculate adjacent bomb counts
+  for (let r = 0; r < gridSize; r++) {
+    for (let c = 0; c < gridSize; c++) {
+      if (!grid[r][c].isBomb) {
+        grid[r][c].adjacent = countAdjacentBombs(r, c);
+      }
+    }
+  }
+}
+
+function countAdjacentBombs(r, c) {
+  let count = 0;
+  for (let dr = -1; dr <= 1; dr++) {
+    for (let dc = -1; dc <= 1; dc++) {
+      if (dr === 0 && dc === 0) continue;
+      let nr = r + dr, nc = c + dc;
+      if (nr >= 0 && nr < gridSize && nc >= 0 && nc < gridSize && grid[nr][nc].isBomb) {
+        count++;
+      }
+    }
+  }
+  return count;
+}
+
+function revealCell(cell) {
+  if (cell.revealed) return;
+  cell.revealed = true;
+  cell.element.classList.add("revealed");
+
+  if (cell.isBomb) {
+    cell.element.textContent = "💣";
+    cell.element.classList.add("bomb");
+    endGame(false);
+    return;
+  }
+
+  revealedCount++;
+  if (cell.adjacent > 0) {
+    cell.element.textContent = cell.adjacent;
+  } else {
+    // reveal neighbors if no adjacent bombs
+    for (let dr = -1; dr <= 1; dr++) {
+      for (let dc = -1; dc <= 1; dc++) {
+        let nr = cell.row + dr, nc = cell.col + dc;
+        if (nr >= 0 && nr < gridSize && nc >= 0 && nc < gridSize) {
+          revealCell(grid[nr][nc]);
+        }
+      }
+    }
+  }
+
+  if (revealedCount === totalSafeCells) {
+    endGame(true);
+  }
+}
+
+function endGame(won) {
+  // reveal all bombs
+  for (let r = 0; r < gridSize; r++) {
+    for (let c = 0; c < gridSize; c++) {
+      if (grid[r][c].isBomb) {
+        grid[r][c].element.textContent = "💣";
+        grid[r][c].element.classList.add("bomb");
+      }
+    }
+  }
+  document.getElementById("status").textContent = won ? "🎉 You Win!" : "💥 Game Over!";
+}
+</script>
+
+</body>
+</html>
